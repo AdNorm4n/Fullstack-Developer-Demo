@@ -1,0 +1,455 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  NODE_VERSION: '20.x'
+  AZURE_FUNCTION_APP_NAME: 'enterprise-ai-platform-api'
+  AZURE_RESOURCE_GROUP: 'rg-enterprise-ai-platform'
+
+jobs:
+  # ====================================
+  # Backend Build and Test
+  # ====================================
+  backend-build:
+    name: Backend - Build & Test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run linter
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build backend
+        run: npm run build
+
+      - name: Upload backend artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-build
+          path: |
+            backend/dist
+            backend/package.json
+            backend/package-lock.json
+            backend/host.json
+          retention-days: 30
+
+  # ====================================
+  # Frontend Build and Test
+  # ====================================
+  frontend-build:
+    name: Frontend - Build & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run linter
+        run: npm run lint || true
+
+      - name: Build SPFx solution
+        run: |
+          gulp clean
+          gulp bundle --ship
+          gulp package-solution --ship
+
+      - name: Upload SPFx package
+        uses: actions/upload-artifact@v4
+        with:
+          name: spfx-package
+          path: sharepoint/solution/*.sppkg
+          retention-days: 30
+
+  # ====================================
+  # Security Scanning
+  # ====================================
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    needs: [backend-build, frontend-build]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+      - name: Run npm audit (Backend)
+        working-directory: ./backend
+        run: npm audit --audit-level=moderate
+        continue-on-error: true
+
+      - name: Run npm audit (Frontend)
+        run: npm audit --audit-level=moderate
+        continue-on-error: true
+
+  # ====================================
+  # Infrastructure Validation
+  # ====================================
+  infrastructure-validate:
+    name: Validate Infrastructure
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Validate Bicep templates
+        uses: azure/arm-deploy@v1
+        with:
+          scope: resourcegroup
+          resourceGroupName: ${{ env.AZURE_RESOURCE_GROUP }}
+          template: ./infrastructure/main.bicep
+          deploymentMode: Validate
+          parameters: ./infrastructure/parameters.dev.json
+
+  # ====================================
+  # Deploy to Development
+  # ====================================
+  deploy-dev:
+    name: Deploy to Development
+    runs-on: ubuntu-latest
+    needs: [backend-build, frontend-build, security-scan, infrastructure-validate]
+    if: github.ref == 'refs/heads/develop' || github.event_name == 'pull_request'
+    environment:
+      name: development
+      url: https://dev-enterprise-ai-platform.azurewebsites.net
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download backend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-build
+          path: ./backend-deploy
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Deploy Infrastructure
+        uses: azure/arm-deploy@v1
+        with:
+          scope: resourcegroup
+          resourceGroupName: ${{ env.AZURE_RESOURCE_GROUP }}
+          template: ./infrastructure/main.bicep
+          parameters: ./infrastructure/parameters.dev.json
+          deploymentName: 'dev-${{ github.run_number }}'
+
+      - name: Deploy Azure Functions
+        uses: azure/functions-action@v1
+        with:
+          app-name: ${{ env.AZURE_FUNCTION_APP_NAME }}-dev
+          package: ./backend-deploy
+          slot-name: staging
+
+      - name: Run smoke tests
+        run: |
+          chmod +x ./scripts/smoke-test.sh
+          ./scripts/smoke-test.sh https://${{ env.AZURE_FUNCTION_APP_NAME }}-dev.azurewebsites.net
+
+      - name: Swap staging slot to production
+        uses: azure/cli@v1
+        with:
+          inlineScript: |
+            az functionapp deployment slot swap \
+              --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
+              --name ${{ env.AZURE_FUNCTION_APP_NAME }}-dev \
+              --slot staging \
+              --target-slot production
+
+  # ====================================
+  # Deploy to Production
+  # ====================================
+  deploy-prod:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [backend-build, frontend-build, security-scan, infrastructure-validate]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment:
+      name: production
+      url: https://enterprise-ai-platform.azurewebsites.net
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download backend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-build
+          path: ./backend-deploy
+
+      - name: Download SPFx package
+        uses: actions/download-artifact@v4
+        with:
+          name: spfx-package
+          path: ./spfx-deploy
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Deploy Infrastructure
+        uses: azure/arm-deploy@v1
+        with:
+          scope: resourcegroup
+          resourceGroupName: ${{ env.AZURE_RESOURCE_GROUP }}
+          template: ./infrastructure/main.bicep
+          parameters: ./infrastructure/parameters.prod.json
+          deploymentName: 'prod-${{ github.run_number }}'
+
+      - name: Deploy Azure Functions to Staging Slot
+        uses: azure/functions-action@v1
+        with:
+          app-name: ${{ env.AZURE_FUNCTION_APP_NAME }}
+          package: ./backend-deploy
+          slot-name: staging
+
+      - name: Run smoke tests on staging
+        run: |
+          chmod +x ./scripts/smoke-test.sh
+          ./scripts/smoke-test.sh https://${{ env.AZURE_FUNCTION_APP_NAME }}-staging.azurewebsites.net
+
+      - name: Manual approval required
+        uses: trstringer/manual-approval@v1
+        with:
+          secret: ${{ github.TOKEN }}
+          approvers: DevOpsTeam,PlatformOwners
+          minimum-approvals: 1
+          issue-title: 'Production Deployment Approval for Build ${{ github.run_number }}'
+
+      - name: Swap staging to production
+        uses: azure/cli@v1
+        with:
+          inlineScript: |
+            az functionapp deployment slot swap \
+              --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
+              --name ${{ env.AZURE_FUNCTION_APP_NAME }} \
+              --slot staging \
+              --target-slot production
+
+      - name: Run production smoke tests
+        run: |
+          chmod +x ./scripts/smoke-test.sh
+          ./scripts/smoke-test.sh https://${{ env.AZURE_FUNCTION_APP_NAME }}.azurewebsites.net
+
+      - name: Create GitHub Release
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: v${{ github.run_number }}
+          release_name: Release v${{ github.run_number }}
+          body: |
+            Production deployment for build ${{ github.run_number }}
+            
+            Changes:
+            ${{ github.event.head_commit.message }}
+          draft: false
+          prerelease: false
+
+  # ====================================
+  # Database Migration
+  # ====================================
+  database-migrate:
+    name: Database Migration
+    runs-on: ubuntu-latest
+    needs: [deploy-prod]
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Run database migration
+        uses: azure/cli@v1
+        with:
+          inlineScript: |
+            # Get SQL connection string from Key Vault
+            SQL_CONNECTION_STRING=$(az keyvault secret show \
+              --vault-name ${{ secrets.KEY_VAULT_NAME }} \
+              --name sql-connection-string \
+              --query value -o tsv)
+            
+            # Run SQL scripts
+            sqlcmd -S ${{ secrets.SQL_SERVER_NAME }}.database.windows.net \
+              -d EnterpriseAI \
+              -U ${{ secrets.SQL_ADMIN_USER }} \
+              -P ${{ secrets.SQL_ADMIN_PASSWORD }} \
+              -i ./database/sql/schema.sql
+
+  # ====================================
+  # Post-Deployment Tests
+  # ====================================
+  integration-tests:
+    name: Integration Tests
+    runs-on: ubuntu-latest
+    needs: [deploy-prod, database-migrate]
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install test dependencies
+        working-directory: ./tests
+        run: npm ci
+
+      - name: Run integration tests
+        working-directory: ./tests
+        env:
+          API_ENDPOINT: https://${{ env.AZURE_FUNCTION_APP_NAME }}.azurewebsites.net
+          TEST_USER_TOKEN: ${{ secrets.TEST_USER_TOKEN }}
+        run: npm run test:integration
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-test-results
+          path: tests/results/
+          retention-days: 30
+
+  # ====================================
+  # Rollback (Manual Trigger)
+  # ====================================
+  rollback:
+    name: Rollback Production
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch'
+    environment: production
+
+    steps:
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Swap production back to staging
+        uses: azure/cli@v1
+        with:
+          inlineScript: |
+            az functionapp deployment slot swap \
+              --resource-group ${{ env.AZURE_RESOURCE_GROUP }} \
+              --name ${{ env.AZURE_FUNCTION_APP_NAME }} \
+              --slot production \
+              --target-slot staging
+
+      - name: Notify team
+        uses: 8398a7/action-slack@v3
+        with:
+          status: custom
+          custom_payload: |
+            {
+              text: "🔄 Production rollback completed",
+              attachments: [{
+                color: 'warning',
+                text: `Build ${{ github.run_number }} has been rolled back`
+              }]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+  # ====================================
+  # Notifications
+  # ====================================
+  notify:
+    name: Send Notifications
+    runs-on: ubuntu-latest
+    needs: [deploy-prod, integration-tests]
+    if: always()
+
+    steps:
+      - name: Notify on success
+        if: ${{ needs.deploy-prod.result == 'success' && needs.integration-tests.result == 'success' }}
+        uses: 8398a7/action-slack@v3
+        with:
+          status: success
+          text: '✅ Production deployment successful!'
+          fields: repo,message,commit,author
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Notify on failure
+        if: ${{ needs.deploy-prod.result == 'failure' || needs.integration-tests.result == 'failure' }}
+        uses: 8398a7/action-slack@v3
+        with:
+          status: failure
+          text: '❌ Production deployment failed!'
+          fields: repo,message,commit,author
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Send Teams notification
+        if: always()
+        uses: aliencube/microsoft-teams-actions@v0.8.0
+        with:
+          webhook_uri: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          title: 'Deployment Status'
+          summary: 'Build ${{ github.run_number }} - ${{ job.status }}'
+          text: 'Deployment details in GitHub Actions'

@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><Feature xmlns="http://schemas.microsoft.com/sharepoint/" Title="TQM Copilot Application Extension" Description="Deploys TQM Copilot custom action with ClientSideComponentId association" Id="b8e9c4f5-1a7d-4e3b-9f2a-6d8c3e5b7a9f" Version="1.0.0.0" Scope="Web" Hidden="FALSE"></Feature>

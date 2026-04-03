@@ -1,0 +1,129 @@
+.sidePanel {
+  position: fixed;
+  top: 0;
+  right: -30vw;
+  width: 30vw;
+  height: 100vh;
+  background-color: white;
+  box-shadow: none;
+  transition: right 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+
+  &.open {
+    right: 0;
+    box-shadow: -2px 0 8px rgba(0, 0, 0, 0.1);
+  }
+
+  // Mobile responsive
+  @media (max-width: 768px) {
+    right: -100vw;
+    width: 100vw;
+    height: 100%;
+    // Use vh units with fallback for mobile browsers
+    height: 100svh; // Small viewport height (accounts for browser chrome)
+  }
+}
+
+.chatContainer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  // Use SharePoint theme colors for gradient
+  background: #f3f2f1;
+  padding: 20px;
+  gap: 16px;
+
+  // Mobile adjustments
+  @media (max-width: 768px) {
+    padding: 12px;
+    gap: 12px;
+  }
+}
+
+.titleBar {
+  background: white;
+  border-radius: 12px;
+  padding: 16px 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #323130;
+}
+
+.buttonGroup {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.iconButton {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: "[theme:neutralSecondary, default: #605e5c]";
+  border-radius: 4px;
+  transition: all 0.2s ease;
+
+  &:hover {
+    background-color: "[theme:neutralLighter, default: #f3f2f1]";
+    color: "[theme:neutralPrimary, default: #323130]";
+  }
+}
+
+.chatWrapper {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+
+  // Mobile specific fixes
+  @media (max-width: 768px) {
+    border-radius: 8px;
+    // Critical for mobile: ensure proper scrolling and keyboard handling
+    max-height: 100%;
+    
+    // Target webchat internal elements for mobile
+    :global {
+      .webchat__basic-transcript {
+        flex: 1;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      
+      .webchat__send-box {
+        flex-shrink: 0;
+        position: relative;
+      }
+    }
+  }
+}
+
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+  z-index: 9999;
+}

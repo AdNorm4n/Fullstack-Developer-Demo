@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Elements xmlns="http://schemas.microsoft.com/sharepoint/">
+    <CustomAction
+        Title="TqmCopilot"
+        Location="ClientSideExtension.ApplicationCustomizer"
+        ClientSideComponentId="7d3e8f2a-5b9c-4a1e-b8f7-3c6d9e2a5f8b"
+        ClientSideComponentProperties="{
+            &quot;appClientId&quot;: &quot;SECRETS&quot;,
+            &quot;tenantId&quot;: &quot;SECRETS&quot;,
+            &quot;environmentId&quot;: &quot;SECRETS&quot;,
+            &quot;agentIdentifier&quot;: &quot;SECRETS&quot;,
+            &quot;directConnectUrl&quot;: &quot;SECRETS&quot;,
+            &quot;showTyping&quot;: true,
+            &quot;headerBackgroundColor&quot;: &quot;white&quot;,
+            &quot;agentTitle&quot;: &quot;Q-Buddy - Your Safety Buddy&quot;
+        }">
+    </CustomAction>
+</Elements>

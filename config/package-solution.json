@@ -1,0 +1,46 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/spfx-build/package-solution.schema.json",
+  "solution": {
+    "name": "tqm-copilot-client-side-solution",
+    "id": "a3f8d5c7-9e2b-4d1a-b6f3-8c7e5a9d2f1b",
+    "version": "1.0.0.0",
+    "includeClientSideAssets": true,
+    "skipFeatureDeployment": true,
+    "isDomainIsolated": false,
+    "developer": {
+      "name": "TRX Working Solutions",
+      "websiteUrl": "",
+      "privacyUrl": "",
+      "termsOfUseUrl": "",
+      "mpnId": "Undefined-1.21.1"
+    },
+    "metadata": {
+      "shortDescription": {
+        "default": "TQM Copilot - AI-powered Total Quality Management assistant"
+      },
+      "longDescription": {
+        "default": "TQM Copilot provides intelligent assistance for Total Quality Management processes and documentation in SharePoint"
+      },
+      "screenshotPaths": [],
+      "videoUrl": "",
+      "categories": []
+    },
+    "features": [
+      {
+        "title": "TQM Copilot Application Extension",
+        "description": "Deploys TQM Copilot custom action with ClientSideComponentId association",
+        "id": "b8e9c4f5-1a7d-4e3b-9f2a-6d8c3e5b7a9f",
+        "version": "1.0.0.0",
+        "assets": {
+          "elementManifests": [
+            "elements.xml",
+            "ClientSideInstance.xml"
+          ]
+        }
+      }
+    ]
+  },
+  "paths": {
+    "zippedPackage": "solution/tqm-copilot.sppkg"
+  }
+}

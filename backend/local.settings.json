@@ -1,0 +1,24 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AZURE_TENANT_ID": "your-tenant-id",
+    "AZURE_CLIENT_ID": "your-client-id",
+    "AZURE_CLIENT_SECRET": "your-client-secret",
+    "AZURE_OPENAI_ENDPOINT": "https://your-openai-resource.openai.azure.com/",
+    "AZURE_OPENAI_API_KEY": "your-openai-api-key",
+    "AZURE_OPENAI_DEPLOYMENT_NAME": "gpt-4",
+    "COSMOS_DB_ENDPOINT": "https://your-cosmos-db.documents.azure.com:443/",
+    "COSMOS_DB_KEY": "your-cosmos-db-key",
+    "COSMOS_DB_DATABASE_NAME": "EnterpriseAI",
+    "SQL_CONNECTION_STRING": "Server=tcp:your-server.database.windows.net,1433;Database=EnterpriseAI;",
+    "KEY_VAULT_URL": "https://your-keyvault.vault.azure.net/",
+    "APPLICATIONINSIGHTS_CONNECTION_STRING": "InstrumentationKey=your-instrumentation-key",
+    "ALLOWED_ORIGINS": "https://yourtenant.sharepoint.com,https://teams.microsoft.com"
+  },
+  "Host": {
+    "CORS": "*",
+    "CORSCredentials": false
+  }
+}

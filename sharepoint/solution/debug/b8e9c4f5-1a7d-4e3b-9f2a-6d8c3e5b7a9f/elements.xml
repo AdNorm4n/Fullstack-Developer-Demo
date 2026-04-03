@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Elements xmlns="http://schemas.microsoft.com/sharepoint/">
+    <CustomAction
+        Title="TqmCopilot"
+        Location="ClientSideExtension.ApplicationCustomizer"
+        ClientSideComponentId="7d3e8f2a-5b9c-4a1e-b8f7-3c6d9e2a5f8b"
+        ClientSideComponentProperties="{
+            &quot;appClientId&quot;: &quot;642ef203-7de9-4324-a120-5ff3f88536b6&quot;,
+            &quot;tenantId&quot;: &quot;d56a35ee-9314-41da-87fd-b9d25528b866&quot;,
+            &quot;environmentId&quot;: &quot;Default-d56a35ee-9314-41da-87fd-b9d25528b866&quot;,
+            &quot;agentIdentifier&quot;: &quot;copilots_header_f12de&quot;,
+            &quot;directConnectUrl&quot;: &quot;https://defaultd56a35ee931441da87fdb9d25528b8.66.environment.api.powerplatform.com/copilotstudio/dataverse-backed/authenticated/bots/copilots_header_f12de/conversations?api-version=2022-03-01-preview&quot;,
+            &quot;showTyping&quot;: true,
+            &quot;headerBackgroundColor&quot;: &quot;white&quot;,
+            &quot;agentTitle&quot;: &quot;Q-Buddy - Your Safety Buddy&quot;
+        }">
+    </CustomAction>
+</Elements>
